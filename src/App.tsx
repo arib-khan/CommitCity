@@ -732,7 +732,7 @@ function App() {
                     <div
                       className="donut"
                       style={{
-                        background: `conic-gradient(var(--accent) 0 ${(metrics.active / Math.max(1, data.days.length)) * 100}%, var(--track) 0 100%)`,
+                        background: `conic-gradient(var(--success) 0 ${(metrics.active / Math.max(1, data.days.length)) * 100}%, var(--track) 0 100%)`,
                       }}
                     >
                       <div>

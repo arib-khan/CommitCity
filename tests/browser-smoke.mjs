@@ -1,4 +1,4 @@
-/* global process, console, document */
+/* global process, console, document, getComputedStyle */
 // Run after npm run build and npx playwright install chromium.
 // Optional CHROMIUM_PATH lets you supply a Chromium executable.
 import { chromium } from 'playwright'
@@ -57,6 +57,33 @@ try {
   if (process.env.SCREENSHOT_PATH)
     await page.screenshot({ path: process.env.SCREENSHOT_PATH, fullPage: true })
   assert.ok(await page.getByText('Demo mode', { exact: true }).isVisible())
+  assert.equal(
+    await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+    ),
+    '#22272e',
+  )
+  const sidebarScroll = await page.locator('.workspace-sidebar').evaluate((el) => {
+    const old = el.scrollTop
+    el.scrollTop = 120
+    const scrolled = el.scrollTop > 0
+    el.scrollTop = old
+    return {
+      hidden: getComputedStyle(el).scrollbarWidth === 'none',
+      overflow: el.scrollHeight > el.clientHeight,
+      scrolled,
+    }
+  })
+  assert.deepEqual(sidebarScroll, { hidden: true, overflow: true, scrolled: true })
+  await page.getByRole('button', { name: 'Light interface' }).click()
+  assert.equal(
+    await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+    ),
+    '#fff',
+  )
+  await page.getByRole('button', { name: 'Dark interface' }).click()
+
   await page.getByRole('button', { name: 'Themes', exact: true }).click()
   await page.getByRole('button', { name: /Cyberpunk Electric/ }).click()
   await page.getByRole('button', { name: 'Done', exact: false }).click()
