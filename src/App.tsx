@@ -243,11 +243,14 @@ function App() {
   return (
     <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
       <button
-        className="mobile-sidebar-toggle"
-        aria-label="Open navigation"
-        onClick={() => setSidebarCollapsed(false)}
+        className="sidebar-bookmark"
+        aria-label={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+        title={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+        aria-expanded={!sidebarCollapsed}
+        aria-controls="workspace-navigation"
+        onClick={() => setSidebarCollapsed((v) => !v)}
       >
-        <PanelLeftOpen size={21} />
+        {sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
       </button>
       {!sidebarCollapsed && (
         <button
@@ -256,21 +259,7 @@ function App() {
           onClick={() => setSidebarCollapsed(true)}
         />
       )}
-      <aside className="workspace-sidebar" aria-label="Workspace sidebar">
-        <div className="sidebar-brand-row">
-          <button className="brand" onClick={() => setView('city')} aria-label="CommitCity home">
-            <img src="./icons/icon48.png" alt="" />
-            <span>
-              Commit<span className="brand-accent">City</span>
-            </span>
-          </button>
-          <IconButton
-            label={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
-            onClick={() => setSidebarCollapsed((v) => !v)}
-          >
-            {sidebarCollapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
-          </IconButton>
-        </div>
+      <aside id="workspace-navigation" className="workspace-sidebar" aria-label="Workspace sidebar">
         <section className="sidebar-profile">
           <button
             className="avatar profile-avatar"
@@ -336,15 +325,6 @@ function App() {
             </button>
           ))}
         </nav>
-        <div className="sidebar-year">
-          <span>Contribution year</span>
-          <Select
-            label="Select contribution year"
-            value={String(year)}
-            onChange={(v) => void setYear(+v)}
-            options={years.map((y) => ({ label: String(y), value: String(y) }))}
-          />
-        </div>
         <div className="sidebar-tools">
           <IconButton label="Notifications" onClick={() => setPopup('notifications')}>
             <Bell size={19} />
@@ -513,6 +493,12 @@ function App() {
                     </div>
                   </div>
                   <div className="city-toolbar-actions">
+                    <Select
+                      label="Select contribution year"
+                      value={String(year)}
+                      onChange={(v) => void setYear(+v)}
+                      options={years.map((y) => ({ label: String(y), value: String(y) }))}
+                    />
                     <button className="button secondary small" onClick={() => setPopup('themes')}>
                       <Palette size={16} /> <span>Themes</span>
                     </button>

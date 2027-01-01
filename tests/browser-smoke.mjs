@@ -70,19 +70,66 @@ try {
   assert.ok(await page.getByRole('heading', { name: 'Available activity' }).isVisible())
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   assert.equal(await page.locator('.topbar, .navline').count(), 0)
-  const assertWidth = async (width) => {
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  const assertViewport = async (width, height) => {
+    assert.deepEqual(
+      await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        height: document.documentElement.scrollHeight,
+        shell: Math.round(document.querySelector('.app-shell').getBoundingClientRect().height),
+        main: Math.round(
+          document.querySelector('.workspace-content').getBoundingClientRect().height,
+        ),
+      })),
+      { width, height, shell: height, main: height },
+    )
   }
+  assert.equal(
+    await page.locator('.workspace-sidebar .brand, .workspace-sidebar select').count(),
+    0,
+  )
+  const toggle = page.locator('.sidebar-bookmark')
+  assert.equal(await page.locator('.workspace-sidebar .sidebar-bookmark').count(), 0)
+  assert.equal(await page.getByRole('combobox', { name: 'Select contribution year' }).count(), 1)
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
+  const bookmarkEdge = async () => {
+    const sidebar = await page.locator('.workspace-sidebar').boundingBox()
+    const bookmark = await toggle.boundingBox()
+    assert.ok(Math.abs(bookmark.x - (sidebar.x + sidebar.width)) <= 1)
+  }
+  await bookmarkEdge()
+  await assertViewport(1440, 900)
+  // The city panel and the summary fit on-screen without scrolling on desktop.
+  const assertCityFits = async () => {
+    const panel = await page.locator('.city-panel').boundingBox()
+    const summary = await page.locator('.city-summary').boundingBox()
+    const footer = await page.locator('.app-footer').boundingBox()
+    assert.ok(panel.y + panel.height <= summary.y + 1)
+    assert.ok(summary.y + summary.height <= footer.y + 1)
+  }
+  await assertCityFits()
   await page.getByRole('button', { name: 'Collapse navigation' }).click()
-  await assertWidth(1440)
+  await assertViewport(1440, 900)
+  await bookmarkEdge()
+  await assertCityFits()
   await page.getByRole('button', { name: 'Expand navigation' }).click()
-  for (const width of [1440, 1024, 768, 390, 320]) {
-    await page.setViewportSize({ width, height: 900 })
+  for (const [width, height] of [
+    [1440, 900],
+    [1536, 700],
+    [1024, 768],
+    [768, 600],
+    [390, 844],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height })
     for (const name of ['My city', 'Analytics', 'Repositories', 'Goals', 'Utilities']) {
-      if (width <= 700 && (await page.getByRole('button', { name: 'Open navigation' }).isVisible()))
-        await page.getByRole('button', { name: 'Open navigation' }).click()
+      if (
+        width <= 700 &&
+        (await page.getByRole('button', { name: 'Expand navigation' }).isVisible())
+      )
+        await page.getByRole('button', { name: 'Expand navigation' }).click()
       await nav.getByRole('button', { name, exact: true }).click()
-      await assertWidth(width)
+      await assertViewport(width, height)
+      if (name === 'My city' && width >= 1440) await assertCityFits()
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 })
