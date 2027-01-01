@@ -4,7 +4,8 @@
 
 CommitCity replaces Chrome's new tab with a private, local-first developer workspace. Your GitHub contribution calendar becomes a miniature architectural model rather than another flat chart.
 
-![CommitCity dashboard](docs/dashboard.png)
+![CommitCity dashboard](https://github.com/user-attachments/assets/95de6433-89f1-4478-87aa-a6fab4671146)
+
 
 ## Install the packaged extension
 
