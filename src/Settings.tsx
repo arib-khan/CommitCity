@@ -370,7 +370,7 @@ export function SettingsModal({
           {section === 'Layout' && (
             <>
               <Toggle
-                label="Left sidebar"
+                label="Sidebar city statistics"
                 description="Personal stats and pinned repositories"
                 checked={s.left}
                 onChange={(left) => update({ left })}

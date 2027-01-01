@@ -69,9 +69,26 @@ try {
   await page.locator('.heat-cell').first().click()
   assert.ok(await page.getByRole('heading', { name: 'Available activity' }).isVisible())
   await page.getByRole('button', { name: 'Close', exact: true }).click()
-  await page.setViewportSize({ width: 390, height: 844 })
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  assert.equal(await page.locator('.topbar, .navline').count(), 0)
+  const assertWidth = async (width) => {
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  }
+  await page.getByRole('button', { name: 'Collapse navigation' }).click()
+  await assertWidth(1440)
+  await page.getByRole('button', { name: 'Expand navigation' }).click()
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const name of ['My city', 'Analytics', 'Repositories', 'Goals', 'Utilities']) {
+      if (width <= 700 && (await page.getByRole('button', { name: 'Open navigation' }).isVisible()))
+        await page.getByRole('button', { name: 'Open navigation' }).click()
+      await nav.getByRole('button', { name, exact: true }).click()
+      await assertWidth(width)
+    }
+  }
   await page.setViewportSize({ width: 1440, height: 900 })
+  if (await page.getByRole('button', { name: 'Expand navigation' }).isVisible())
+    await page.getByRole('button', { name: 'Expand navigation' }).click()
+  await nav.getByRole('button', { name: 'My city' }).click()
   // Mock GitHub so no credentials or external writes are needed.
   let reject = false
   const today = new Date().toISOString().slice(0, 10),
@@ -81,6 +98,13 @@ try {
     'access-control-allow-headers': 'authorization,content-type',
     'access-control-allow-methods': 'GET,POST,OPTIONS',
   }
+  await page.route('https://avatars.githubusercontent.com/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      path: path.join(root, 'icons/icon128.png'),
+    }),
+  )
   await page.route('https://api.github.com/**', async (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     if (reject) return route.fulfill({ status: 401, headers, body: '{}' })
@@ -94,7 +118,7 @@ try {
             viewer: {
               login: 'test-developer',
               name: 'Test Developer',
-              avatarUrl: '',
+              avatarUrl: 'https://avatars.githubusercontent.com/u/1',
               createdAt: '2021-01-01',
               url: 'https://github.com/test-developer',
               repositories: {
@@ -138,7 +162,16 @@ try {
   await page.getByPlaceholder('ghp_…').fill('mock-test-token')
   await page.getByRole('button', { name: 'Connect and build my city' }).click()
   await page.getByText('Connected', { exact: true }).waitFor()
-  assert.ok(await page.getByText('Test.', { exact: true }).isVisible())
+  assert.ok(
+    await page
+      .locator('.profile-identity')
+      .getByText('Test Developer', { exact: true })
+      .isVisible(),
+  )
+  const avatar = page.getByRole('img', { name: 'GitHub profile photo' })
+  await avatar.waitFor()
+  assert.equal(Math.round((await page.locator('.profile-avatar').boundingBox()).width), 88)
+  assert.ok(await avatar.evaluate((img) => img.complete && img.naturalWidth > 0))
   await nav.getByRole('button', { name: 'Repositories' }).click()
   await page.getByRole('button', { name: 'Pin repository' }).click()
   await nav.getByRole('button', { name: 'My city' }).click()

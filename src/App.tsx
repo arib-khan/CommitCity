@@ -96,6 +96,9 @@ function App() {
     finish,
   } = useStore()
   const [popup, setPopup] = useState<Popup>(null),
+    [sidebarCollapsed, setSidebarCollapsed] = useState(
+      () => matchMedia('(max-width: 700px)').matches,
+    ),
     [onboardingConnection, setOnboardingConnection] = useState(false),
     [selected, setSelected] = useState<Day | null>(null),
     [settingsSection, setSettingsSection] = useState('Appearance'),
@@ -126,6 +129,7 @@ function App() {
   }, [s.mode, s.reducedMotion])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && matchMedia('(max-width: 700px)').matches) setSidebarCollapsed(true)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPopup((p) => (p === 'command' ? null : 'command'))
@@ -237,567 +241,573 @@ function App() {
             : 'Connected'
           : 'Not connected'
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <button className="brand" onClick={() => setView('city')}>
-          <img src="./icons/icon48.png" alt="" />
-          <span>
-            Commit<span className="brand-accent">City</span>
-            <small>YOUR CODE. YOUR CITY.</small>
-          </span>
-        </button>
-        <button className="command-trigger" onClick={() => setPopup('command')}>
+    <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
+      <button
+        className="mobile-sidebar-toggle"
+        aria-label="Open navigation"
+        onClick={() => setSidebarCollapsed(false)}
+      >
+        <PanelLeftOpen size={21} />
+      </button>
+      {!sidebarCollapsed && (
+        <button
+          className="sidebar-scrim"
+          aria-label="Close navigation"
+          onClick={() => setSidebarCollapsed(true)}
+        />
+      )}
+      <aside className="workspace-sidebar" aria-label="Workspace sidebar">
+        <div className="sidebar-brand-row">
+          <button className="brand" onClick={() => setView('city')} aria-label="CommitCity home">
+            <img src="./icons/icon48.png" alt="" />
+            <span>
+              Commit<span className="brand-accent">City</span>
+            </span>
+          </button>
+          <IconButton
+            label={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+            onClick={() => setSidebarCollapsed((v) => !v)}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+          </IconButton>
+        </div>
+        <section className="sidebar-profile">
+          <button
+            className="avatar profile-avatar"
+            title="Account"
+            aria-label="Account"
+            onClick={() => (connected ? openSettings('Account') : setPopup('connect'))}
+          >
+            {data.profile.avatarUrl && connected ? (
+              <img src={data.profile.avatarUrl} alt="GitHub profile photo" />
+            ) : (
+              <UserRound size={sidebarCollapsed ? 21 : 36} />
+            )}
+          </button>
+          <div className="profile-identity">
+            <strong>
+              {connected ? data.profile.name || data.profile.login || 'Developer' : 'Developer'}
+            </strong>
+            <small>{connected ? '@' + data.profile.login : 'Your GitHub workspace'}</small>
+          </div>
+          <div className="profile-streak">
+            <Flame size={16} />
+            <strong>{metrics.current} day streak</strong>
+            <span>Best {metrics.longest}</span>
+          </div>
+          <button
+            className={'connect-status ' + (connected ? 'connected' : '')}
+            onClick={() => (connected ? openSettings('Account') : setPopup('connect'))}
+            aria-label={status}
+            title={status}
+          >
+            <Github size={16} />
+            <span>{status}</span>
+            <i />
+          </button>
+        </section>
+        <button
+          className="command-trigger"
+          onClick={() => setPopup('command')}
+          title="Search anything"
+          aria-label="Search anything"
+        >
           <Search size={17} />
           <span>Search anything...</span>
           <kbd>
             <Command size={12} /> K
           </kbd>
         </button>
-        <div className="top-actions">
+        <nav className="sidebar-nav" aria-label="Dashboard navigation">
+          {nav.map(({ key, name, Icon }) => (
+            <button
+              key={key}
+              className={view === key ? 'selected' : ''}
+              aria-label={name}
+              title={name}
+              aria-current={view === key ? 'page' : undefined}
+              onClick={() => {
+                setView(key)
+                if (matchMedia('(max-width: 700px)').matches) setSidebarCollapsed(true)
+              }}
+            >
+              <Icon size={19} />
+              <span>{name}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-year">
+          <span>Contribution year</span>
           <Select
             label="Select contribution year"
             value={String(year)}
             onChange={(v) => void setYear(+v)}
             options={years.map((y) => ({ label: String(y), value: String(y) }))}
           />
-          <span className="top-divider" />
-          <button
-            className={'connect-status ' + (connected ? 'connected' : '')}
-            onClick={() => (connected ? openSettings('Account') : setPopup('connect'))}
-          >
-            <Github size={17} />
-            <span>{status}</span>
-            <i />
-          </button>
+        </div>
+        <div className="sidebar-tools">
           <IconButton label="Notifications" onClick={() => setPopup('notifications')}>
             <Bell size={19} />
           </IconButton>
           <IconButton label="Settings" onClick={() => openSettings()}>
             <Settings2 size={19} />
           </IconButton>
-          <button
-            className="avatar"
-            title="Account"
-            aria-label="Account"
-            onClick={() => (connected ? openSettings('Account') : setPopup('connect'))}
-          >
-            {data.profile.avatarUrl && connected ? (
-              <img src={data.profile.avatarUrl} alt="" />
-            ) : (
-              <UserRound size={17} />
-            )}
-          </button>
-        </div>
-      </header>
-      <div className="navline">
-        <nav aria-label="Dashboard navigation">
-          {nav.map(({ key, name, Icon }) => (
-            <button
-              key={key}
-              className={view === key ? 'selected' : ''}
-              onClick={() => setView(key)}
-            >
-              <Icon size={16} />
-              {name}
-            </button>
-          ))}
-        </nav>
-        <div className="nav-right">
-          <span>
-            <Clock size={14} /> {formatClock(time)}
-          </span>
-          <span>
-            {time.toLocaleDateString(undefined, {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-            })}
-          </span>
           <IconButton
             label={s.mode === 'light' ? 'Dark interface' : 'Light interface'}
             onClick={() => update({ mode: s.mode === 'light' ? 'dark' : 'light' })}
           >
             {s.mode === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </IconButton>
-        </div>
-      </div>
-      {error && (
-        <div className="sync-warning" role="status">
-          <WifiOff size={16} />
-          <span>
-            {error} {data.fetchedAt && !data.demo ? 'Showing cached data.' : ''}
+          <span className="sidebar-clock">
+            <Clock size={14} /> {formatClock(time)}
           </span>
-          <button
-            className="plain-button"
-            onClick={() => (connected ? void refresh() : setPopup('connect'))}
-          >
-            {connected ? 'Retry' : 'Connect'}
-          </button>
         </div>
-      )}
-      {view === 'city' ? (
-        <main
-          className={'dashboard ' + (!s.left ? 'no-left ' : '') + (!s.right ? 'no-right' : '')}
-          aria-busy={!ready || loading}
-        >
-          {s.left && (
-            <aside className="left-sidebar">
-              <div className="greeting">
-                <div className="eyebrow">
-                  <span className="live-dot" /> YOUR WORKSPACE
-                </div>
-                <h1>
-                  {greeting},<br />
-                  <span>{displayName}.</span>
-                </h1>
-                <p>Small steps. Skyline growth.</p>
-              </div>
-              <section className="streak-card">
-                <div className="streak-top">
-                  <span className="flame-icon">
-                    <Flame size={22} />
-                  </span>
-                  <span className="muted">Current streak</span>
-                </div>
-                <div className="streak-value">
-                  {metrics.current}
-                  <span> days</span>
-                </div>
-                <div className="streak-footer">
-                  <span>
-                    <Trophy size={14} /> Best: {metrics.longest} days
-                  </span>
-                  <span className="mini-chart">
-                    {Array.from({ length: 8 }, (_, i) => (
-                      <i
-                        key={i}
-                        style={{
-                          height: 8 + (data.days.at(-8 + i)?.count || 0) * 1.1,
-                          maxHeight: 24,
-                        }}
-                      />
-                    ))}
-                  </span>
-                </div>
-              </section>
-              <div className="stats-pair">
-                <div>
-                  <div>
-                    <CalendarDays size={15} /> Today
-                  </div>
-                  <strong>{metrics.today}</strong>
-                  <small>contributions</small>
-                </div>
-                <div>
-                  <div>
-                    <Activity size={15} /> {year}
-                  </div>
-                  <strong>{formatNum(metrics.total)}</strong>
-                  <small>contributions</small>
-                </div>
-              </div>
-              <section className="goal-mini">
-                <div className="section-heading">
-                  <h2>
-                    <Target size={16} /> Daily goal
-                  </h2>
-                  <button className="plain-button" onClick={() => setView('goals')}>
-                    View <ArrowUpRight size={12} />
-                  </button>
-                </div>
-                <div className="goal-line">
-                  <strong>
-                    {metrics.today}
-                    <span> / {s.daily}</span>
-                  </strong>
-                  <small>{Math.min(100, Math.round((metrics.today / s.daily) * 100))}%</small>
-                </div>
-                <div className="progress">
-                  <i style={{ width: Math.min(100, (metrics.today / s.daily) * 100) + '%' }} />
-                </div>
-                <p>
-                  {metrics.today >= s.daily
-                    ? 'Goal achieved. Nice work!'
-                    : `${Math.max(0, s.daily - metrics.today)} more to reach your goal.`}
-                </p>
-              </section>
-              <section className="pinned-section">
-                <div className="section-heading">
-                  <h2>
-                    <Pin size={15} /> Pinned projects
-                  </h2>
-                  <IconButton label="Manage repositories" onClick={() => setView('repositories')}>
-                    <Plus size={16} />
-                  </IconButton>
-                </div>
-                <div className="pinned-list">
-                  {pinned.map((r) => (
-                    <div
-                      draggable
-                      onDragStart={() => setDrag(r.id)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => movePin(r.id)}
-                      onDragEnd={() => setDrag(null)}
-                      key={r.id}
-                    >
-                      <RepoCard
-                        repo={r}
-                        demo={data.demo}
-                        compact
-                        pinned
-                        toggle={() => pinToggle(r.id)}
-                      />
-                    </div>
-                  ))}
-                </div>
-                {!pinned.length && (
-                  <p className="small-empty">Pin repositories to see them here.</p>
-                )}
-                <button
-                  className="button ghost sidebar-button"
-                  onClick={() => setView('repositories')}
-                >
-                  All repositories <ArrowRight size={14} />
-                </button>
-              </section>
-            </aside>
-          )}
-          <section className="city-column">
-            <div className="city-heading">
-              <div>
-                <div className="eyebrow">
-                  <span className="live-dot" /> CONTRIBUTION CITY
-                </div>
-                <h1>
-                  Your skyline<span>.</span>
-                </h1>
-                <p>Every contribution leaves a mark.</p>
-              </div>
-              <div className="heading-actions">
-                <IconButton
-                  label={s.left ? 'Collapse left sidebar' : 'Expand left sidebar'}
-                  onClick={() => update({ left: !s.left })}
-                >
-                  {s.left ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
-                </IconButton>
-                <IconButton
-                  label={s.right ? 'Collapse right sidebar' : 'Expand right sidebar'}
-                  onClick={() => update({ right: !s.right })}
-                >
-                  {s.right ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
-                </IconButton>
-                <IconButton
-                  label="Refresh GitHub data"
-                  disabled={loading}
-                  onClick={() => (connected ? void refresh() : setPopup('connect'))}
-                >
-                  <RefreshCw size={17} className={loading ? 'spin' : ''} />
-                </IconButton>
-              </div>
-            </div>
-            <div ref={cityRef} className={'city-panel ' + (full ? 'fullscreen' : '')}>
-              <div className="city-toolbar">
-                <div className="city-toolbar-label">
-                  <div className="city-marker">
-                    <Layers3 size={19} />
-                  </div>
-                  <div>
-                    <strong>{s.theme}</strong>
-                    <small>
-                      {year} district map · {data.demo ? 'Demo' : 'Live data'}
-                    </small>
-                  </div>
-                </div>
-                <div className="city-toolbar-actions">
-                  <button className="button secondary small" onClick={() => setPopup('themes')}>
-                    <Palette size={16} /> <span>Themes</span>
-                  </button>
-                  <Select
-                    label="Day night cycle"
-                    value={s.cycle}
-                    onChange={(v) => update({ cycle: v as typeof s.cycle })}
-                    options={[
-                      { label: 'Auto', value: 'auto' },
-                      { label: 'Morning', value: 'morning' },
-                      { label: 'Day', value: 'afternoon' },
-                      { label: 'Sunset', value: 'sunset' },
-                      { label: 'Night', value: 'night' },
-                    ]}
-                  />
-                  <IconButton label="Visualization settings" onClick={() => openSettings('City')}>
-                    <Settings2 size={17} />
-                  </IconButton>
-                  <IconButton label="Export city" onClick={() => camera('export')}>
-                    <Download size={18} />
-                  </IconButton>
-                </div>
-              </div>
-              <div className="scene-wrap">
-                <div className="scene-overlay-top">
-                  <span className="scene-tag">
-                    <span className="live-dot" />{' '}
-                    {cycle === 'night'
-                      ? 'Night lights'
-                      : cycle === 'sunset'
-                        ? 'Golden hour'
-                        : cycle === 'morning'
-                          ? 'Morning light'
-                          : 'Daylight'}
-                  </span>
-                  <span className="scene-tag scene-tag-right">{metrics.active} active days</span>
-                </div>
-                <Suspense
-                  fallback={
-                    <div className="scene-loading">
-                      <Building2 size={38} />
-                      <span>Constructing your city…</span>
-                    </div>
-                  }
-                >
-                  <City
-                    data={data}
-                    settings={s}
-                    cameraAction={cameraAction}
-                    onHandled={(id) => setCameraAction((prev) => (prev?.id === id ? null : prev))}
-                    onSelect={onDay}
-                  />
-                </Suspense>
-                <div className="scene-controls">
-                  <IconButton label="Zoom in" onClick={() => camera('zoom-in')}>
-                    <Plus size={19} />
-                  </IconButton>
-                  <IconButton label="Zoom out" onClick={() => camera('zoom-out')}>
-                    <Minus size={19} />
-                  </IconButton>
-                  <span />
-                  <IconButton label="Reset camera" onClick={() => camera('reset')}>
-                    <RotateCcw size={16} />
-                  </IconButton>
-                  <IconButton
-                    label="Toggle camera view"
-                    onClick={() =>
-                      update({
-                        camera:
-                          s.camera === 'isometric'
-                            ? 'top'
-                            : s.camera === 'top'
-                              ? 'perspective'
-                              : 'isometric',
-                      })
-                    }
-                  >
-                    <Compass size={19} />
-                  </IconButton>
-                  <IconButton
-                    label={full ? 'Exit fullscreen' : 'Fullscreen'}
-                    onClick={() => void fullscreen()}
-                  >
-                    {full ? <Minimize size={17} /> : <Maximize size={17} />}
-                  </IconButton>
-                </div>
-                <div className="scene-bottom">
-                  <span>
-                    <Compass size={15} />{' '}
-                    {s.camera === 'top'
-                      ? 'Top-down'
-                      : s.camera === 'perspective'
-                        ? 'Low-angle'
-                        : 'Isometric'}{' '}
-                    view
-                  </span>
-                  <span>Drag to orbit · Scroll to zoom</span>
-                </div>
-              </div>
-              <div className="city-footer">
-                <div className="city-legend">
-                  <span>Contribution intensity</span>
-                  <div className="legend-colors">
-                    {[0, 1, 2, 3, 4].map((i) => (
-                      <i
-                        key={i}
-                        style={{
-                          background: i === 0 ? 'var(--plot-empty)' : THEMES[s.theme].colors[i - 1],
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <small>0 → 13+</small>
-                </div>
-                <button
-                  className="plain-button"
-                  onClick={() => update({ graphics: s.graphics === '2d' ? 'auto' : '2d' })}
-                >
-                  <Map size={15} /> {s.graphics === '2d' ? '3D city' : '2D heatmap'}
-                </button>
-              </div>
-            </div>
-            <div className="city-summary">
+        {view === 'city' && s.left && !sidebarCollapsed && (
+          <div className="sidebar-city-stats">
+            <div className="stats-pair">
               <div>
                 <div>
-                  <Activity size={16} /> Total contributions
+                  <CalendarDays size={15} /> Today
+                </div>
+                <strong>{metrics.today}</strong>
+                <small>contributions</small>
+              </div>
+              <div>
+                <div>
+                  <Activity size={15} /> {year}
                 </div>
                 <strong>{formatNum(metrics.total)}</strong>
-                <small>in {year}</small>
-              </div>
-              <div>
-                <div>
-                  <Building2 size={16} /> Buildings raised
-                </div>
-                <strong>{metrics.active}</strong>
-                <small>active days</small>
-              </div>
-              <div>
-                <div>
-                  <Flame size={16} /> Longest streak
-                </div>
-                <strong>
-                  {metrics.longest}
-                  <span> days</span>
-                </strong>
-                <small>personal best this year</small>
+                <small>contributions</small>
               </div>
             </div>
-            {!connected && (
-              <div className="demo-banner">
-                <div className="demo-banner-icon">
-                  <Sparkles size={20} />
-                </div>
-                <div>
-                  <strong>
-                    {onboarded ? 'Make it your own' : 'Build your own developer city'}
-                  </strong>
-                  <p>
-                    You’re viewing a sample city. Connect GitHub to see your real contributions.
-                  </p>
-                </div>
-                <button
-                  className="button primary"
-                  onClick={() =>
-                    onboarded ? setPopup('connect') : (setOnboardingStep(0), setPopup('onboarding'))
-                  }
-                >
-                  {onboarded ? 'Connect GitHub' : 'Get started'} <ArrowRight size={15} />
+            <section className="goal-mini">
+              <div className="section-heading">
+                <h2>
+                  <Target size={16} /> Daily goal
+                </h2>
+                <button className="plain-button" onClick={() => setView('goals')}>
+                  View <ArrowUpRight size={12} />
                 </button>
               </div>
-            )}
-          </section>
-          {s.right && (
-            <aside className="right-sidebar">
-              <div className="right-heading">
-                <div>
-                  <div className="eyebrow">
-                    <span className="live-dot" /> GITHUB FEED
-                  </div>
-                  <h2>Recent activity</h2>
-                </div>
-                <IconButton
-                  label="Open GitHub activity feed"
-                  onClick={() => window.open('https://github.com', '_blank', 'noopener,noreferrer')}
-                >
-                  <ArrowUpRight size={18} />
+              <div className="goal-line">
+                <strong>
+                  {metrics.today}
+                  <span> / {s.daily}</span>
+                </strong>
+                <small>{Math.min(100, Math.round((metrics.today / s.daily) * 100))}%</small>
+              </div>
+              <div className="progress">
+                <i style={{ width: Math.min(100, (metrics.today / s.daily) * 100) + '%' }} />
+              </div>
+              <p>
+                {metrics.today >= s.daily
+                  ? 'Goal achieved. Nice work!'
+                  : `${Math.max(0, s.daily - metrics.today)} more to reach your goal.`}
+              </p>
+            </section>
+            <section className="pinned-section">
+              <div className="section-heading">
+                <h2>
+                  <Pin size={15} /> Pinned projects
+                </h2>
+                <IconButton label="Manage repositories" onClick={() => setView('repositories')}>
+                  <Plus size={16} />
                 </IconButton>
               </div>
-              <div className="feed-status">
-                <span className="status-dot" />
-                {activityNotice}
-              </div>
-              <div className="feed-tabs">
-                {['All', 'Commit', 'Pull request', 'Issue'].map((t) => (
-                  <button
-                    className={filter === t ? 'active' : ''}
-                    onClick={() => setFilter(t)}
-                    key={t}
+              <div className="pinned-list">
+                {pinned.map((r) => (
+                  <div
+                    draggable
+                    onDragStart={() => setDrag(r.id)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => movePin(r.id)}
+                    onDragEnd={() => setDrag(null)}
+                    key={r.id}
                   >
-                    {t === 'Pull request'
-                      ? 'PRs'
-                      : t === 'Commit'
-                        ? 'Commits'
-                        : t === 'Issue'
-                          ? 'Issues'
-                          : t}
-                  </button>
+                    <RepoCard
+                      repo={r}
+                      demo={data.demo}
+                      compact
+                      pinned
+                      toggle={() => pinToggle(r.id)}
+                    />
+                  </div>
                 ))}
               </div>
-              <ActivityList data={data} filter={filter} limit={7} />
+              {!pinned.length && <p className="small-empty">Pin repositories to see them here.</p>}
               <button
                 className="button ghost sidebar-button"
-                onClick={() => window.open('https://github.com', '_blank', 'noopener,noreferrer')}
+                onClick={() => setView('repositories')}
               >
-                View on GitHub <ArrowUpRight size={15} />
+                All repositories <ArrowRight size={14} />
               </button>
-              <section className="activity-summary">
-                <div className="section-heading">
-                  <h2>Activity overview</h2>
-                  <IconButton label="Analytics" onClick={() => setView('analytics')}>
-                    <Ellipsis size={19} />
+            </section>
+          </div>
+        )}
+      </aside>
+      <div className="workspace-content">
+        {error && (
+          <div className="sync-warning" role="status">
+            <WifiOff size={16} />
+            <span>
+              {error} {data.fetchedAt && !data.demo ? 'Showing cached data.' : ''}
+            </span>
+            <button
+              className="plain-button"
+              onClick={() => (connected ? void refresh() : setPopup('connect'))}
+            >
+              {connected ? 'Retry' : 'Connect'}
+            </button>
+          </div>
+        )}
+        {view === 'city' ? (
+          <main
+            className={'dashboard ' + (!s.right ? 'no-right' : '')}
+            aria-busy={!ready || loading}
+          >
+            <section className="city-column">
+              <div className="city-heading">
+                <div>
+                  <div className="eyebrow">
+                    <span className="live-dot" /> CONTRIBUTION CITY
+                  </div>
+                  <h1>
+                    {greeting}, {displayName}
+                    <span>.</span>
+                  </h1>
+                  <p>Every contribution leaves a mark.</p>
+                </div>
+                <div className="heading-actions">
+                  <IconButton
+                    label={s.left ? 'Hide sidebar statistics' : 'Show sidebar statistics'}
+                    onClick={() => update({ left: !s.left })}
+                  >
+                    {s.left ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+                  </IconButton>
+                  <IconButton
+                    label={s.right ? 'Collapse right sidebar' : 'Expand right sidebar'}
+                    onClick={() => update({ right: !s.right })}
+                  >
+                    {s.right ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
+                  </IconButton>
+                  <IconButton
+                    label="Refresh GitHub data"
+                    disabled={loading}
+                    onClick={() => (connected ? void refresh() : setPopup('connect'))}
+                  >
+                    <RefreshCw size={17} className={loading ? 'spin' : ''} />
                   </IconButton>
                 </div>
-                <p className="muted">Contribution days in {year}</p>
-                <div className="donut-wrap">
-                  <div
-                    className="donut"
-                    style={{
-                      background: `conic-gradient(var(--accent) 0 ${(metrics.active / Math.max(1, data.days.length)) * 100}%, var(--track) 0 100%)`,
-                    }}
-                  >
+              </div>
+              <div ref={cityRef} className={'city-panel ' + (full ? 'fullscreen' : '')}>
+                <div className="city-toolbar">
+                  <div className="city-toolbar-label">
+                    <div className="city-marker">
+                      <Layers3 size={19} />
+                    </div>
                     <div>
-                      <strong>
-                        {data.days.length
-                          ? Math.round((metrics.active / data.days.length) * 100)
-                          : 0}
-                        %
-                      </strong>
-                      <small>active</small>
+                      <strong>{s.theme}</strong>
+                      <small>
+                        {year} district map · {data.demo ? 'Demo' : 'Live data'}
+                      </small>
                     </div>
                   </div>
-                  <div className="donut-legend">
-                    <span>
-                      <i /> Active <strong>{metrics.active}</strong>
-                    </span>
-                    <span>
-                      <i /> Inactive <strong>{metrics.inactive}</strong>
-                    </span>
+                  <div className="city-toolbar-actions">
+                    <button className="button secondary small" onClick={() => setPopup('themes')}>
+                      <Palette size={16} /> <span>Themes</span>
+                    </button>
+                    <Select
+                      label="Day night cycle"
+                      value={s.cycle}
+                      onChange={(v) => update({ cycle: v as typeof s.cycle })}
+                      options={[
+                        { label: 'Auto', value: 'auto' },
+                        { label: 'Morning', value: 'morning' },
+                        { label: 'Day', value: 'afternoon' },
+                        { label: 'Sunset', value: 'sunset' },
+                        { label: 'Night', value: 'night' },
+                      ]}
+                    />
+                    <IconButton label="Visualization settings" onClick={() => openSettings('City')}>
+                      <Settings2 size={17} />
+                    </IconButton>
+                    <IconButton label="Export city" onClick={() => camera('export')}>
+                      <Download size={18} />
+                    </IconButton>
                   </div>
                 </div>
-              </section>
-              <div className="insight-card">
-                <div>
-                  <Trophy size={18} />
-                  <strong>Keep building.</strong>
+                <div className="scene-wrap">
+                  <div className="scene-overlay-top">
+                    <span className="scene-tag">
+                      <span className="live-dot" />{' '}
+                      {cycle === 'night'
+                        ? 'Night lights'
+                        : cycle === 'sunset'
+                          ? 'Golden hour'
+                          : cycle === 'morning'
+                            ? 'Morning light'
+                            : 'Daylight'}
+                    </span>
+                    <span className="scene-tag scene-tag-right">{metrics.active} active days</span>
+                  </div>
+                  <Suspense
+                    fallback={
+                      <div className="scene-loading">
+                        <Building2 size={38} />
+                        <span>Constructing your city…</span>
+                      </div>
+                    }
+                  >
+                    <City
+                      data={data}
+                      settings={s}
+                      cameraAction={cameraAction}
+                      onHandled={(id) => setCameraAction((prev) => (prev?.id === id ? null : prev))}
+                      onSelect={onDay}
+                    />
+                  </Suspense>
+                  <div className="scene-controls">
+                    <IconButton label="Zoom in" onClick={() => camera('zoom-in')}>
+                      <Plus size={19} />
+                    </IconButton>
+                    <IconButton label="Zoom out" onClick={() => camera('zoom-out')}>
+                      <Minus size={19} />
+                    </IconButton>
+                    <span />
+                    <IconButton label="Reset camera" onClick={() => camera('reset')}>
+                      <RotateCcw size={16} />
+                    </IconButton>
+                    <IconButton
+                      label="Toggle camera view"
+                      onClick={() =>
+                        update({
+                          camera:
+                            s.camera === 'isometric'
+                              ? 'top'
+                              : s.camera === 'top'
+                                ? 'perspective'
+                                : 'isometric',
+                        })
+                      }
+                    >
+                      <Compass size={19} />
+                    </IconButton>
+                    <IconButton
+                      label={full ? 'Exit fullscreen' : 'Fullscreen'}
+                      onClick={() => void fullscreen()}
+                    >
+                      {full ? <Minimize size={17} /> : <Maximize size={17} />}
+                    </IconButton>
+                  </div>
+                  <div className="scene-bottom">
+                    <span>
+                      <Compass size={15} />{' '}
+                      {s.camera === 'top'
+                        ? 'Top-down'
+                        : s.camera === 'perspective'
+                          ? 'Low-angle'
+                          : 'Isometric'}{' '}
+                      view
+                    </span>
+                    <span>Drag to orbit · Scroll to zoom</span>
+                  </div>
                 </div>
-                <p>Consistency matters more than volume. Make something meaningful today.</p>
-                <button className="plain-button" onClick={() => setView('goals')}>
-                  Explore milestones <ArrowRight size={14} />
-                </button>
+                <div className="city-footer">
+                  <div className="city-legend">
+                    <span>Contribution intensity</span>
+                    <div className="legend-colors">
+                      {[0, 1, 2, 3, 4].map((i) => (
+                        <i
+                          key={i}
+                          style={{
+                            background:
+                              i === 0 ? 'var(--plot-empty)' : THEMES[s.theme].colors[i - 1],
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <small>0 → 13+</small>
+                  </div>
+                  <button
+                    className="plain-button"
+                    onClick={() => update({ graphics: s.graphics === '2d' ? 'auto' : '2d' })}
+                  >
+                    <Map size={15} /> {s.graphics === '2d' ? '3D city' : '2D heatmap'}
+                  </button>
+                </div>
               </div>
-            </aside>
-          )}
-        </main>
-      ) : view === 'analytics' ? (
-        <Analytics onDay={onDay} />
-      ) : view === 'repositories' ? (
-        <Repositories />
-      ) : view === 'goals' ? (
-        <Goals />
-      ) : (
-        <Utilities />
-      )}
-      <footer className="app-footer">
-        <span>
-          CommitCity <i /> Turn your code into a city.
-        </span>
-        <span>
-          {data.demo
-            ? 'Demo data · Not connected to GitHub'
-            : data.fetchedAt
-              ? `Last synced ${new Date(data.fetchedAt).toLocaleString()}`
-              : 'Waiting for data'}{' '}
-          · Local-first{' '}
-          <button className="plain-button" onClick={() => openSettings('Privacy')}>
-            Privacy
-          </button>
-        </span>
-      </footer>
+              <div className="city-summary">
+                <div>
+                  <div>
+                    <Activity size={16} /> Total contributions
+                  </div>
+                  <strong>{formatNum(metrics.total)}</strong>
+                  <small>in {year}</small>
+                </div>
+                <div>
+                  <div>
+                    <Building2 size={16} /> Buildings raised
+                  </div>
+                  <strong>{metrics.active}</strong>
+                  <small>active days</small>
+                </div>
+                <div>
+                  <div>
+                    <Flame size={16} /> Longest streak
+                  </div>
+                  <strong>
+                    {metrics.longest}
+                    <span> days</span>
+                  </strong>
+                  <small>personal best this year</small>
+                </div>
+              </div>
+              {!connected && (
+                <div className="demo-banner">
+                  <div className="demo-banner-icon">
+                    <Sparkles size={20} />
+                  </div>
+                  <div>
+                    <strong>
+                      {onboarded ? 'Make it your own' : 'Build your own developer city'}
+                    </strong>
+                    <p>
+                      You’re viewing a sample city. Connect GitHub to see your real contributions.
+                    </p>
+                  </div>
+                  <button
+                    className="button primary"
+                    onClick={() =>
+                      onboarded
+                        ? setPopup('connect')
+                        : (setOnboardingStep(0), setPopup('onboarding'))
+                    }
+                  >
+                    {onboarded ? 'Connect GitHub' : 'Get started'} <ArrowRight size={15} />
+                  </button>
+                </div>
+              )}
+            </section>
+            {s.right && (
+              <aside className="right-sidebar">
+                <div className="right-heading">
+                  <div>
+                    <div className="eyebrow">
+                      <span className="live-dot" /> GITHUB FEED
+                    </div>
+                    <h2>Recent activity</h2>
+                  </div>
+                  <IconButton
+                    label="Open GitHub activity feed"
+                    onClick={() =>
+                      window.open('https://github.com', '_blank', 'noopener,noreferrer')
+                    }
+                  >
+                    <ArrowUpRight size={18} />
+                  </IconButton>
+                </div>
+                <div className="feed-status">
+                  <span className="status-dot" />
+                  {activityNotice}
+                </div>
+                <div className="feed-tabs">
+                  {['All', 'Commit', 'Pull request', 'Issue'].map((t) => (
+                    <button
+                      className={filter === t ? 'active' : ''}
+                      onClick={() => setFilter(t)}
+                      key={t}
+                    >
+                      {t === 'Pull request'
+                        ? 'PRs'
+                        : t === 'Commit'
+                          ? 'Commits'
+                          : t === 'Issue'
+                            ? 'Issues'
+                            : t}
+                    </button>
+                  ))}
+                </div>
+                <ActivityList data={data} filter={filter} limit={7} />
+                <button
+                  className="button ghost sidebar-button"
+                  onClick={() => window.open('https://github.com', '_blank', 'noopener,noreferrer')}
+                >
+                  View on GitHub <ArrowUpRight size={15} />
+                </button>
+                <section className="activity-summary">
+                  <div className="section-heading">
+                    <h2>Activity overview</h2>
+                    <IconButton label="Analytics" onClick={() => setView('analytics')}>
+                      <Ellipsis size={19} />
+                    </IconButton>
+                  </div>
+                  <p className="muted">Contribution days in {year}</p>
+                  <div className="donut-wrap">
+                    <div
+                      className="donut"
+                      style={{
+                        background: `conic-gradient(var(--accent) 0 ${(metrics.active / Math.max(1, data.days.length)) * 100}%, var(--track) 0 100%)`,
+                      }}
+                    >
+                      <div>
+                        <strong>
+                          {data.days.length
+                            ? Math.round((metrics.active / data.days.length) * 100)
+                            : 0}
+                          %
+                        </strong>
+                        <small>active</small>
+                      </div>
+                    </div>
+                    <div className="donut-legend">
+                      <span>
+                        <i /> Active <strong>{metrics.active}</strong>
+                      </span>
+                      <span>
+                        <i /> Inactive <strong>{metrics.inactive}</strong>
+                      </span>
+                    </div>
+                  </div>
+                </section>
+                <div className="insight-card">
+                  <div>
+                    <Trophy size={18} />
+                    <strong>Keep building.</strong>
+                  </div>
+                  <p>Consistency matters more than volume. Make something meaningful today.</p>
+                  <button className="plain-button" onClick={() => setView('goals')}>
+                    Explore milestones <ArrowRight size={14} />
+                  </button>
+                </div>
+              </aside>
+            )}
+          </main>
+        ) : view === 'analytics' ? (
+          <Analytics onDay={onDay} />
+        ) : view === 'repositories' ? (
+          <Repositories />
+        ) : view === 'goals' ? (
+          <Goals />
+        ) : (
+          <Utilities />
+        )}
+        <footer className="app-footer">
+          <span>
+            CommitCity <i /> Turn your code into a city.
+          </span>
+          <span>
+            {data.demo
+              ? 'Demo data · Not connected to GitHub'
+              : data.fetchedAt
+                ? `Last synced ${new Date(data.fetchedAt).toLocaleString()}`
+                : 'Waiting for data'}{' '}
+            · Local-first{' '}
+            <button className="plain-button" onClick={() => openSettings('Privacy')}>
+              Privacy
+            </button>
+          </span>
+        </footer>
+      </div>
       {selected && (
         <Modal
           title={formatDate(selected.date)}
